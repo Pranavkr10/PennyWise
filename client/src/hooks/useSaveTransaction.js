@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { transactionsApi } from '../api/transactions.api';
-import { budgetWarningText } from '../components/BudgetWarningBanner';
+import { budgetWarningText } from '../utils/budgets';
 
 /**
  * Creates or updates a transaction and surfaces the server's budget alert

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
 import { Input, Select } from './ui/Field';
-import { CATEGORIES } from '../utils/constants';
+import toast from 'react-hot-toast';
+import { useMeta } from '../context/MetaContext';
 import { todayISO } from '../utils/format';
 import { getErrorMessage, getFieldErrors } from '../utils/errors';
-import toast from 'react-hot-toast';
+import { compactErrors, dateBounds, validateAmount, validateDescription } from '../utils/validation';
 
 const emptyForm = () => ({
   type: 'expense',
@@ -23,16 +24,18 @@ const fromTransaction = (t) => ({
   description: t.description || '',
 });
 
-function validate(form) {
-  const errors = {};
-  const amount = Number(form.amount);
-  if (form.amount === '' || Number.isNaN(amount)) errors.amount = 'Enter an amount';
-  else if (amount <= 0) errors.amount = 'Amount must be greater than 0';
-  else if (!/^\d+(\.\d{1,2})?$/.test(form.amount.trim())) errors.amount = 'Use at most 2 decimal places';
-  if (!form.category) errors.category = 'Choose a category';
-  if (!form.date) errors.date = 'Pick a date';
-  if (form.description.length > 200) errors.description = 'Keep it under 200 characters';
-  return errors;
+function validate(form, rules) {
+  const bounds = dateBounds(rules);
+  return compactErrors({
+    amount: validateAmount(form.amount, rules),
+    category: form.category ? null : 'Choose a category',
+    date: !form.date
+      ? 'Pick a date'
+      : form.date < bounds.min || form.date > bounds.max
+        ? `Pick a date between ${rules.year.min} and ${rules.year.max}`
+        : null,
+    description: validateDescription(form.description, rules),
+  });
 }
 
 /**
@@ -41,6 +44,8 @@ function validate(form) {
  * Mount it with a `key` so it re-initialises for each transaction.
  */
 export default function TransactionFormModal({ open, onClose, onSubmit, transaction }) {
+  const { categories, rules } = useMeta();
+  const bounds = dateBounds(rules);
   const isEdit = Boolean(transaction);
   const [form, setForm] = useState(() => (transaction ? fromTransaction(transaction) : emptyForm()));
   const [errors, setErrors] = useState({});
@@ -54,12 +59,12 @@ export default function TransactionFormModal({ open, onClose, onSubmit, transact
 
   const setType = (type) => {
     // Categories differ by type; keep the choice only if it's still valid.
-    setForm((f) => ({ ...f, type, category: CATEGORIES[type].includes(f.category) ? f.category : '' }));
+    setForm((f) => ({ ...f, type, category: categories[type].includes(f.category) ? f.category : '' }));
   };
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const clientErrors = validate(form);
+    const clientErrors = validate(form, rules);
     setErrors(clientErrors);
     if (Object.keys(clientErrors).length) return;
 
@@ -124,12 +129,20 @@ export default function TransactionFormModal({ open, onClose, onSubmit, transact
             onChange={set('amount')}
             error={errors.amount}
           />
-          <Input label="Date" type="date" value={form.date} onChange={set('date')} error={errors.date} />
+          <Input
+            label="Date"
+            type="date"
+            min={bounds.min}
+            max={bounds.max}
+            value={form.date}
+            onChange={set('date')}
+            error={errors.date}
+          />
         </div>
 
         <Select label="Category" value={form.category} onChange={set('category')} error={errors.category}>
           <option value="">Select a category</option>
-          {CATEGORIES[form.type].map((c) => (
+          {categories[form.type].map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
@@ -142,7 +155,7 @@ export default function TransactionFormModal({ open, onClose, onSubmit, transact
           value={form.description}
           onChange={set('description')}
           error={errors.description}
-          maxLength={200}
+          maxLength={rules.description.maxLength}
         />
       </form>
     </Modal>

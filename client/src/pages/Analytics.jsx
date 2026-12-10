@@ -10,9 +10,10 @@ import StatCard from '../components/ui/StatCard';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States';
 import { SERIES } from '../utils/constants';
 import { MONTHS, MONTHS_SHORT, formatCompact, formatCurrency } from '../utils/format';
+import { useMeta } from '../context/MetaContext';
 
 const THIS_YEAR = new Date().getFullYear();
-const YEARS = Array.from({ length: 6 }, (_, i) => THIS_YEAR - i);
+const YEARS_SHOWN = 6;
 
 function TrendTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
@@ -51,7 +52,11 @@ function Legend() {
 }
 
 export default function Analytics() {
-  const [year, setYear] = useState(THIS_YEAR);
+  const { rules } = useMeta();
+  // The last few years, kept inside the range the API accepts.
+  const latest = Math.min(Math.max(THIS_YEAR, rules.year.min), rules.year.max);
+  const years = Array.from({ length: YEARS_SHOWN }, (_, i) => latest - i).filter((y) => y >= rules.year.min);
+  const [year, setYear] = useState(latest);
   const [month, setMonth] = useState('');
   const [showTable, setShowTable] = useState(false);
 
@@ -67,7 +72,7 @@ export default function Analytics() {
         subtitle="Income and spending over the year."
         actions={
           <Select aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {YEARS.map((y) => (
+            {years.map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>

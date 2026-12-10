@@ -1,14 +1,8 @@
-export const EXPENSE_CATEGORIES = [
-  'Food', 'Travel', 'Shopping', 'Rent', 'Bills', 'Health', 'Education', 'Entertainment', 'Other',
-];
-export const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Investments', 'Gifts', 'Other'];
-export const CATEGORIES = { expense: EXPENSE_CATEGORIES, income: INCOME_CATEGORIES };
-export const ALL_CATEGORIES = [...new Set([...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES])];
-
 /*
- * Each expense category owns one categorical slot, in the validated slot order,
- * so a category keeps its colour on every chart and badge (colour follows the
- * entity, never its rank). "Other" and income categories take neutral grey.
+ * Presentation only. The category lists themselves come from GET /api/meta.
+ * Each expense category owns one categorical slot, in the validated slot
+ * order, so a category keeps its colour on every chart and badge (colour
+ * follows the entity, never its rank). Anything else takes neutral grey.
  */
 export const CATEGORY_COLORS = {
   Food: '#257de0',

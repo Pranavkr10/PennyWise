@@ -1,4 +1,5 @@
 const { body } = require('express-validator');
+const { NAME_MAX, PASSWORD_MIN, PASSWORD_MAX } = require('../config/constants');
 
 const email = body('email')
   .isString()
@@ -16,14 +17,14 @@ const registerRules = [
     .trim()
     .notEmpty()
     .withMessage('Name is required')
-    .isLength({ max: 60 })
-    .withMessage('Name must be at most 60 characters'),
+    .isLength({ max: NAME_MAX })
+    .withMessage(`Name must be at most ${NAME_MAX} characters`),
   email,
   body('password')
     .isString()
     .withMessage('Password is required')
-    .isLength({ min: 8, max: 128 })
-    .withMessage('Password must be 8–128 characters')
+    .isLength({ min: PASSWORD_MIN, max: PASSWORD_MAX })
+    .withMessage(`Password must be ${PASSWORD_MIN}–${PASSWORD_MAX} characters`)
     .matches(/[A-Za-z]/)
     .withMessage('Password must contain a letter')
     .matches(/\d/)

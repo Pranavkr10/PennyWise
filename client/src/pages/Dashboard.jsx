@@ -35,7 +35,7 @@ function DashboardSkeleton() {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { period, prev, next, reset } = usePeriod();
+  const { period, prev, next, reset, canPrev, canNext } = usePeriod();
   const [adding, setAdding] = useState(false);
   const save = useSaveTransaction();
   const { data, loading, error, reload } = useAsync(() => dashboardApi.summary(period), [
@@ -163,7 +163,15 @@ export default function Dashboard() {
         subtitle="Here's how your month is going."
         actions={
           <>
-            <PeriodPicker period={period} onPrev={prev} onNext={next} onReset={reset} isCurrent={isCurrent} />
+            <PeriodPicker
+              period={period}
+              onPrev={prev}
+              onNext={next}
+              onReset={reset}
+              isCurrent={isCurrent}
+              canPrev={canPrev}
+              canNext={canNext}
+            />
             <Button onClick={() => setAdding(true)}>
               <Icon name="plus" className="h-4 w-4" /> Add
             </Button>

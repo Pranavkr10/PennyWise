@@ -1,28 +1,31 @@
 import axios from 'axios';
 
-export const TOKEN_KEY = 'pennywise_token';
 export const UNAUTHORIZED_EVENT = 'pennywise:unauthorized';
 
+/*
+ * The session lives in an httpOnly cookie set by the API, so no token is ever
+ * readable from JavaScript (or from an XSS payload). In production the API is
+ * reached on the app's own origin through a rewrite (see vercel.json), which
+ * keeps the cookie first-party.
+ */
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 20000,
-  headers: { 'Content-Type': 'application/json' },
-});
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
+  withCredentials: true,
+  headers: {
+    'Content-Type': 'application/json',
+    // CSRF guard: the API rejects state-changing cookie requests without it.
+    'X-Requested-With': 'XMLHttpRequest',
+  },
 });
 
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const hadToken = Boolean(error.config?.headers?.Authorization);
-    // A 401 on an authenticated request means the session is gone (expired or tampered
-    // token). A 401 from the login form itself is just a wrong password.
-    if (error.response?.status === 401 && hadToken) {
-      localStorage.removeItem(TOKEN_KEY);
+    const url = error.config?.url || '';
+    // A 401 from a data request means the session expired or was revoked.
+    // 401s from /auth/* (wrong password, no session yet) are handled by the caller.
+    if (error.response?.status === 401 && !url.startsWith('/auth/')) {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
     return Promise.reject(error);

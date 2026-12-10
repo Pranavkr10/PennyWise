@@ -5,21 +5,28 @@ import { useAuth } from '../context/AuthContext';
 import { Input } from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import { getErrorMessage, getFieldErrors } from '../utils/errors';
+import { useMeta } from '../context/MetaContext';
+import {
+  compactErrors,
+  passwordHint,
+  validateEmail,
+  validateName,
+  validatePassword,
+} from '../utils/validation';
 import AuthShell from './AuthShell';
 
-function validate(form) {
-  const errors = {};
-  if (!form.name.trim()) errors.name = 'Enter your name';
-  if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) errors.email = 'Enter a valid email address';
-  if (form.password.length < 8) errors.password = 'Use at least 8 characters';
-  else if (!/[A-Za-z]/.test(form.password) || !/\d/.test(form.password))
-    errors.password = 'Include at least one letter and one number';
-  if (form.confirm !== form.password) errors.confirm = 'Passwords do not match';
-  return errors;
+function validate(form, rules) {
+  return compactErrors({
+    name: validateName(form.name, rules),
+    email: validateEmail(form.email),
+    password: validatePassword(form.password, rules),
+    confirm: form.confirm === form.password ? null : 'Passwords do not match',
+  });
 }
 
 export default function Register() {
   const { register } = useAuth();
+  const { rules } = useMeta();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [errors, setErrors] = useState({});
@@ -32,7 +39,7 @@ export default function Register() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const nextErrors = validate(form);
+    const nextErrors = validate(form, rules);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
@@ -79,7 +86,7 @@ export default function Register() {
           value={form.password}
           onChange={set('password')}
           error={errors.password}
-          hint="At least 8 characters, with a letter and a number."
+          hint={passwordHint(rules)}
         />
         <Input
           label="Confirm password"

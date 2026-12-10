@@ -1,13 +1,14 @@
 import Icon from './Icon';
 import { formatPeriod } from '../../utils/format';
 
-export default function PeriodPicker({ period, onPrev, onNext, onReset, isCurrent }) {
+export default function PeriodPicker({ period, onPrev, onNext, onReset, isCurrent, canPrev = true, canNext = true }) {
   return (
     <div className="flex items-center gap-1 rounded-lg bg-white p-1 ring-1 ring-black/10">
       <button
         type="button"
         onClick={onPrev}
-        className="rounded-md p-1.5 text-muted hover:bg-slate-100 hover:text-ink"
+        disabled={!canPrev}
+        className="rounded-md p-1.5 text-muted hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
         aria-label="Previous month"
       >
         <Icon name="chevronLeft" className="h-4 w-4" />
@@ -18,7 +19,8 @@ export default function PeriodPicker({ period, onPrev, onNext, onReset, isCurren
       <button
         type="button"
         onClick={onNext}
-        className="rounded-md p-1.5 text-muted hover:bg-slate-100 hover:text-ink"
+        disabled={!canNext}
+        className="rounded-md p-1.5 text-muted hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
         aria-label="Next month"
       >
         <Icon name="chevronRight" className="h-4 w-4" />

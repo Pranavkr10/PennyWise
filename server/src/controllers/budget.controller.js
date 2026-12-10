@@ -1,20 +1,19 @@
 const { matchedData } = require('express-validator');
 const Budget = require('../models/Budget');
 const AppError = require('../utils/AppError');
-const { getSpendByCategory } = require('../services/spending.service');
+const { getSpendByCategoryPaise } = require('../services/spending.service');
 const { currentMonth } = require('../utils/dates');
-const { round2 } = require('../utils/money');
+const { toPaise, fromPaise, round2 } = require('../utils/money');
 
 /** Adds live spend figures to a budget so the UI can draw progress bars. */
-function withProgress(budget, spent = 0) {
-  const json = budget.toJSON();
-  const percentUsed = json.monthlyLimit ? round2((spent / json.monthlyLimit) * 100) : 0;
+function withProgress(budget, spentPaise = 0) {
+  const limitPaise = budget.monthlyLimitPaise;
   return {
-    ...json,
-    spent,
-    remaining: round2(json.monthlyLimit - spent),
-    percentUsed,
-    exceeded: spent > json.monthlyLimit,
+    ...budget.toJSON(),
+    spent: fromPaise(spentPaise),
+    remaining: fromPaise(limitPaise - spentPaise),
+    percentUsed: round2((spentPaise / limitPaise) * 100),
+    exceeded: spentPaise > limitPaise,
   };
 }
 
@@ -24,12 +23,12 @@ async function list(req, res) {
 
   const [budgets, spend] = await Promise.all([
     Budget.find({ userId: req.user.id, month, year }).sort({ category: 1 }),
-    getSpendByCategory(req.user.id, month, year),
+    getSpendByCategoryPaise(req.user.id, month, year),
   ]);
 
   res.json({
     success: true,
-    data: budgets.map((b) => withProgress(b, spend[b.category] || 0)),
+    data: budgets.map((b) => withProgress(b, spend[b.category])),
     meta: { month, year },
   });
 }
@@ -43,22 +42,21 @@ async function create(req, res) {
     throw new AppError(409, `A ${category} budget already exists for this month`);
   }
 
-  const budget = await Budget.create({ ...key, monthlyLimit });
-  const spend = await getSpendByCategory(req.user.id, month, year);
-  res.status(201).json({ success: true, data: withProgress(budget, spend[category] || 0) });
+  const budget = await Budget.create({ ...key, monthlyLimitPaise: toPaise(monthlyLimit) });
+  const spend = await getSpendByCategoryPaise(req.user.id, month, year);
+  res.status(201).json({ success: true, data: withProgress(budget, spend[category]) });
 }
 
 async function update(req, res) {
   const { monthlyLimit } = matchedData(req, { locations: ['body'] });
-  const budget = await Budget.findOneAndUpdate(
-    { _id: req.params.id, userId: req.user.id },
-    { monthlyLimit },
-    { returnDocument: 'after', runValidators: true },
-  );
+  const budget = await Budget.findOne({ _id: req.params.id, userId: req.user.id });
   if (!budget) throw new AppError(404, 'Budget not found');
 
-  const spend = await getSpendByCategory(req.user.id, budget.month, budget.year);
-  res.json({ success: true, data: withProgress(budget, spend[budget.category] || 0) });
+  budget.monthlyLimitPaise = toPaise(monthlyLimit);
+  await budget.save();
+
+  const spend = await getSpendByCategoryPaise(req.user.id, budget.month, budget.year);
+  res.json({ success: true, data: withProgress(budget, spend[budget.category]) });
 }
 
 async function remove(req, res) {

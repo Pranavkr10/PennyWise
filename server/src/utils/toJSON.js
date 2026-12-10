@@ -1,4 +1,4 @@
-/** Mongoose plugin: expose `id` instead of `_id`, drop `__v`. */
+/** Mongoose plugin: expose `id` instead of `_id`, drop `__v`, keep model-specific transforms. */
 module.exports = function toJSONPlugin(schema) {
   const existing = schema.get('toJSON') || {};
   schema.set('toJSON', {

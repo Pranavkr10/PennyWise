@@ -8,6 +8,7 @@ const { env, assertEnv } = require('../src/config/env');
 const User = require('../src/models/User');
 const Transaction = require('../src/models/Transaction');
 const Budget = require('../src/models/Budget');
+const { toPaise } = require('../src/utils/money');
 
 const DEMO = { name: 'Demo User', email: 'demo@pennywise.test', password: 'Demo1234' };
 
@@ -47,7 +48,9 @@ async function seed() {
     { type: 'income', amount: 15000, category: 'Freelance', date: day(prev, 18), description: 'Website project' },
     { type: 'expense', amount: 7400, category: 'Shopping', date: day(prev, 20), description: 'Winter clothes' },
   );
-  await Transaction.insertMany(transactions.map((t) => ({ ...t, userId: user._id })));
+  await Transaction.insertMany(
+    transactions.map(({ amount, ...t }) => ({ ...t, amountPaise: toPaise(amount), userId: user._id })),
+  );
 
   const current = monthStart(0);
   await Budget.insertMany(
@@ -55,7 +58,7 @@ async function seed() {
       { category: 'Food', monthlyLimit: 5000 },
       { category: 'Travel', monthlyLimit: 1500 },
       { category: 'Entertainment', monthlyLimit: 2000 },
-    ].map((b) => ({ ...b, ...current, userId: user._id })),
+    ].map(({ monthlyLimit, ...b }) => ({ ...b, monthlyLimitPaise: toPaise(monthlyLimit), ...current, userId: user._id })),
   );
 
   console.log(`Seeded ${transactions.length} transactions and 3 budgets for ${DEMO.email}`);

@@ -1,7 +1,7 @@
 const Budget = require('../models/Budget');
-const { getCategorySpend } = require('./spending.service');
+const { getCategorySpendPaise } = require('./spending.service');
 const { monthOf } = require('../utils/dates');
-const { round2 } = require('../utils/money');
+const { fromPaise } = require('../utils/money');
 
 /**
  * Budget alert service — decides whether a saved expense pushed (or keeps)
@@ -11,6 +11,7 @@ const { round2 } = require('../utils/money');
  * includes the new/edited amount (and, on edit, no longer includes the old
  * amount). That makes create and update share one code path and avoids
  * double-counting. The transaction is never blocked — we only warn.
+ * All arithmetic is in integer paise; rupees appear only in the result.
  *
  * @param {string} userId  authenticated user id (from the JWT)
  * @param {{type: string, category: string, date: Date}} transaction  the saved transaction
@@ -36,19 +37,19 @@ async function checkBudgetAlert(userId, transaction) {
   if (!budget) return null;
 
   // 4. Aggregate this month's spend in the category (includes this transaction).
-  const spent = await getCategorySpend(userId, transaction.category, month, year);
+  const spentPaise = await getCategorySpendPaise(userId, transaction.category, month, year);
 
   // 5. Warn only when the limit is strictly exceeded.
-  if (spent <= budget.monthlyLimit) return null;
+  if (spentPaise <= budget.monthlyLimitPaise) return null;
 
   return {
     exceeded: true,
     category: transaction.category,
     month,
     year,
-    limit: round2(budget.monthlyLimit),
-    spent,
-    overspentBy: round2(spent - budget.monthlyLimit),
+    limit: fromPaise(budget.monthlyLimitPaise),
+    spent: fromPaise(spentPaise),
+    overspentBy: fromPaise(spentPaise - budget.monthlyLimitPaise),
   };
 }
 

@@ -1,33 +1,57 @@
-const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
-const { env } = require('../config/env');
+const { signToken, verifyToken } = require('../utils/tokens');
+const { COOKIE_NAME, setAuthCookie } = require('../utils/authCookie');
 
 /**
- * Verifies the Bearer token and attaches req.user = { id }.
- * The user id ALWAYS comes from the verified token — never from body/query —
- * so every downstream query is scoped to the authenticated user.
+ * Reads the session token: the httpOnly cookie (browsers) or a Bearer header
+ * (scripts/Postman). Bearer requests can't be forged cross-site, so they skip
+ * the CSRF header check; cookie requests don't.
  */
-async function protect(req, res, next) {
-  const header = req.headers.authorization || '';
-  const [scheme, token] = header.split(' ');
-  if (scheme !== 'Bearer' || !token) {
-    throw new AppError(401, 'Authentication required');
-  }
+function readToken(req) {
+  const [scheme, value] = (req.headers.authorization || '').split(' ');
+  if (scheme === 'Bearer' && value) return { token: value, source: 'header' };
+  const cookie = req.cookies?.[COOKIE_NAME];
+  if (cookie) return { token: cookie, source: 'cookie' };
+  return null;
+}
+
+/** Verifies the token and returns { user, payload, source } or throws 401. */
+async function authenticate(req) {
+  const found = readToken(req);
+  if (!found) throw new AppError(401, 'Authentication required');
 
   let payload;
   try {
-    payload = jwt.verify(token, env.JWT_SECRET);
+    payload = verifyToken(found.token);
   } catch {
-    throw new AppError(401, 'Invalid or expired token');
+    throw new AppError(401, 'Invalid or expired session');
   }
 
-  // Reject tokens belonging to accounts that no longer exist.
-  const exists = await User.exists({ _id: payload.sub });
-  if (!exists) throw new AppError(401, 'Invalid or expired token');
+  // Deleted accounts and tokens issued before the last logout are rejected.
+  const user = await User.findById(payload.sub).select('+tokenVersion');
+  if (!user || (user.tokenVersion || 0) !== payload.ver) {
+    throw new AppError(401, 'Invalid or expired session');
+  }
+  return { user, payload, source: found.source };
+}
 
-  req.user = { id: String(payload.sub) };
+/**
+ * Attaches req.user = { id }. The user id ALWAYS comes from the verified
+ * token — never from body/query — so every query is scoped to that user.
+ * Cookie sessions past half their lifetime are renewed (sliding expiry), so
+ * tokens stay short-lived without logging out active users.
+ */
+async function protect(req, res, next) {
+  const { user, payload, source } = await authenticate(req);
+  req.user = { id: String(user._id) };
+
+  const lifetime = payload.exp - payload.iat;
+  const remaining = payload.exp - Math.floor(Date.now() / 1000);
+  if (source === 'cookie' && remaining < lifetime / 2) {
+    setAuthCookie(res, signToken(user));
+  }
   next();
 }
 
-module.exports = { protect };
+module.exports = { protect, authenticate };

@@ -32,6 +32,3 @@ export default function BudgetWarningBanner({ warning, onDismiss }) {
     </div>
   );
 }
-
-export const budgetWarningText = (w) =>
-  `${w.category} budget exceeded by ${formatCurrency(w.overspentBy)} (${formatCurrency(w.spent)} of ${formatCurrency(w.limit)})`;

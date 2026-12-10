@@ -5,12 +5,15 @@ import Button from './ui/Button';
 import { Input, Select } from './ui/Field';
 import { formatPeriod } from '../utils/format';
 import { getErrorMessage, getFieldErrors } from '../utils/errors';
+import { compactErrors, validateAmount } from '../utils/validation';
+import { useMeta } from '../context/MetaContext';
 
 /**
  * Create a budget (category + limit) for `period`, or edit an existing
  * budget's limit. Mount with a `key` so state resets between uses.
  */
 export default function BudgetFormModal({ open, onClose, onSubmit, budget, period, availableCategories }) {
+  const { rules } = useMeta();
   const isEdit = Boolean(budget);
   const [category, setCategory] = useState(budget?.category || '');
   const [limit, setLimit] = useState(budget ? String(budget.monthlyLimit) : '');
@@ -19,9 +22,10 @@ export default function BudgetFormModal({ open, onClose, onSubmit, budget, perio
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const nextErrors = {};
-    if (!isEdit && !category) nextErrors.category = 'Choose a category';
-    if (!(Number(limit) > 0)) nextErrors.monthlyLimit = 'Enter a limit greater than 0';
+    const nextErrors = compactErrors({
+      category: !isEdit && !category ? 'Choose a category' : null,
+      monthlyLimit: validateAmount(limit, rules),
+    });
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 

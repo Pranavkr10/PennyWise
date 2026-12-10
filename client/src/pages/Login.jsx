@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { Input } from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import { getErrorMessage, getFieldErrors } from '../utils/errors';
+import { compactErrors, validateEmail } from '../utils/validation';
 import AuthShell from './AuthShell';
 
 export default function Login() {
@@ -24,9 +25,10 @@ export default function Login() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const nextErrors = {};
-    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) nextErrors.email = 'Enter a valid email address';
-    if (!form.password) nextErrors.password = 'Enter your password';
+    const nextErrors = compactErrors({
+      email: validateEmail(form.email),
+      password: form.password ? null : 'Enter your password',
+    });
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 

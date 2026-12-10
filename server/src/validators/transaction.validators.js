@@ -1,20 +1,23 @@
 const { body, query } = require('express-validator');
-const { TRANSACTION_TYPES, CATEGORIES } = require('../config/constants');
-const { idParam } = require('./common.validators');
+const {
+  TRANSACTION_TYPES,
+  CATEGORIES,
+  YEAR_MIN,
+  YEAR_MAX,
+  DESCRIPTION_MAX,
+} = require('../config/constants');
+const { idParam, moneyBody } = require('./common.validators');
 
-const MAX_AMOUNT = 1_000_000_000;
+const inSupportedYears = (value) => {
+  const year = new Date(value).getUTCFullYear();
+  return year >= YEAR_MIN && year <= YEAR_MAX;
+};
 
 const transactionBody = [
   body('type')
     .isIn(TRANSACTION_TYPES)
     .withMessage(`type must be one of: ${TRANSACTION_TYPES.join(', ')}`),
-  body('amount')
-    .isFloat({ gt: 0, max: MAX_AMOUNT })
-    .withMessage('Amount must be a positive number')
-    .bail()
-    .custom((value) => /^\d+(\.\d{1,2})?$/.test(String(value)))
-    .withMessage('Amount can have at most 2 decimal places')
-    .toFloat(),
+  moneyBody('amount', 'Amount'),
   body('category')
     .isString()
     .withMessage('Category is required')
@@ -28,19 +31,16 @@ const transactionBody = [
     .isISO8601({ strict: true })
     .withMessage('Date must be a valid date (YYYY-MM-DD)')
     .bail()
-    .custom((value) => {
-      const year = new Date(value).getUTCFullYear();
-      return year >= 2000 && year <= 2100;
-    })
-    .withMessage('Date must be between the years 2000 and 2100')
+    .custom(inSupportedYears)
+    .withMessage(`Date must be between the years ${YEAR_MIN} and ${YEAR_MAX}`)
     .toDate(),
   body('description')
     .optional({ values: 'null' })
     .isString()
     .withMessage('Description must be text')
     .trim()
-    .isLength({ max: 200 })
-    .withMessage('Description must be at most 200 characters'),
+    .isLength({ max: DESCRIPTION_MAX })
+    .withMessage(`Description must be at most ${DESCRIPTION_MAX} characters`),
 ];
 
 const listRules = [

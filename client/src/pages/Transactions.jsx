@@ -14,7 +14,7 @@ import { Input, Select } from '../components/ui/Field';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States';
 import TransactionFormModal from '../components/TransactionFormModal';
 import BudgetWarningBanner from '../components/BudgetWarningBanner';
-import { ALL_CATEGORIES, CATEGORIES } from '../utils/constants';
+import { useMeta } from '../context/MetaContext';
 import { formatCurrency, formatDate } from '../utils/format';
 import { getErrorMessage } from '../utils/errors';
 
@@ -44,6 +44,7 @@ function RowActions({ onEdit, onDelete, label }) {
 }
 
 export default function Transactions() {
+  const { categories, allCategories } = useMeta();
   const [filters, setFilters] = useState(NO_FILTERS);
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(null); // null | 'new' | transaction
@@ -64,7 +65,7 @@ export default function Transactions() {
     setFilters((f) => {
       const nextFilters = { ...f, [field]: value };
       // Drop a category that doesn't belong to the newly chosen type.
-      if (field === 'type' && value && f.category && !CATEGORIES[value].includes(f.category)) {
+      if (field === 'type' && value && f.category && !categories[value].includes(f.category)) {
         nextFilters.category = '';
       }
       return nextFilters;
@@ -72,7 +73,7 @@ export default function Transactions() {
     setPage(1);
   };
   const hasFilters = Object.values(filters).some(Boolean);
-  const categoryOptions = filters.type ? CATEGORIES[filters.type] : ALL_CATEGORIES;
+  const categoryOptions = filters.type ? categories[filters.type] : allCategories;
 
   async function handleSave(body) {
     const budgetWarning = await save(body, editing === 'new' ? undefined : editing.id);

@@ -8,11 +8,13 @@ import PeriodPicker from '../components/ui/PeriodPicker';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Icon from '../components/ui/Icon';
-import ProgressBar, { usageTone } from '../components/ui/ProgressBar';
+import ProgressBar from '../components/ui/ProgressBar';
+import { usageTone } from '../utils/budgets';
+import { useMeta } from '../context/MetaContext';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States';
 import BudgetFormModal from '../components/BudgetFormModal';
-import { EXPENSE_CATEGORIES, categoryColor } from '../utils/constants';
+import { categoryColor } from '../utils/constants';
 import { currentPeriod, formatCurrency, formatPeriod } from '../utils/format';
 import { getErrorMessage } from '../utils/errors';
 
@@ -59,7 +61,8 @@ function BudgetCard({ budget, onEdit, onDelete }) {
 }
 
 export default function Budgets() {
-  const { period, prev, next, reset } = usePeriod();
+  const { period, prev, next, reset, canPrev, canNext } = usePeriod();
+  const { categories } = useMeta();
   const [editing, setEditing] = useState(null); // null | 'new' | budget
   const [deleting, setDeleting] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
@@ -68,7 +71,7 @@ export default function Budgets() {
   const now = currentPeriod();
   const isCurrent = now.month === period.month && now.year === period.year;
   const budgets = data || [];
-  const available = EXPENSE_CATEGORIES.filter((c) => !budgets.some((b) => b.category === c));
+  const available = categories.expense.filter((c) => !budgets.some((b) => b.category === c));
   const totals = budgets.reduce(
     (acc, b) => ({ limit: acc.limit + b.monthlyLimit, spent: acc.spent + b.spent }),
     { limit: 0, spent: 0 },
@@ -157,7 +160,15 @@ export default function Budgets() {
         subtitle="Monthly spending limits per category."
         actions={
           <>
-            <PeriodPicker period={period} onPrev={prev} onNext={next} onReset={reset} isCurrent={isCurrent} />
+            <PeriodPicker
+              period={period}
+              onPrev={prev}
+              onNext={next}
+              onReset={reset}
+              isCurrent={isCurrent}
+              canPrev={canPrev}
+              canNext={canNext}
+            />
             <Button onClick={() => setEditing('new')} disabled={!data || !available.length}>
               <Icon name="plus" className="h-4 w-4" /> Set budget
             </Button>

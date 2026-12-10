@@ -17,12 +17,15 @@ const userSchema = new mongoose.Schema(
     },
     // select:false keeps the hash out of every query unless explicitly requested.
     password: { type: String, required: true, minlength: 8, select: false },
+    // Incremented on logout to revoke every previously issued token.
+    tokenVersion: { type: Number, default: 0, select: false },
   },
   {
     timestamps: true,
     toJSON: {
       transform(doc, ret) {
         delete ret.password;
+        delete ret.tokenVersion;
         return ret;
       },
     },

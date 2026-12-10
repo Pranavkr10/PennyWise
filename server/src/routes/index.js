@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const mongoose = require('mongoose');
-const { CATEGORIES } = require('../config/constants');
+const C = require('../config/constants');
+const { MAX_RUPEES } = require('../utils/money');
 
 const router = Router();
 
@@ -9,8 +10,25 @@ router.get('/health', (req, res) => {
   res.status(dbUp ? 200 : 503).json({ success: dbUp, data: { status: dbUp ? 'ok' : 'degraded' } });
 });
 
-router.get('/meta/categories', (req, res) => {
-  res.json({ success: true, data: CATEGORIES });
+/**
+ * The validation contract: the client builds its dropdowns and form rules
+ * from this, so the server stays the single source of truth. Client-side
+ * checks are UX only; the API re-validates everything.
+ */
+const META = Object.freeze({
+  categories: C.CATEGORIES,
+  rules: {
+    amount: { min: 0.01, max: MAX_RUPEES, decimals: 2 },
+    description: { maxLength: C.DESCRIPTION_MAX },
+    name: { maxLength: C.NAME_MAX },
+    password: { minLength: C.PASSWORD_MIN, maxLength: C.PASSWORD_MAX, letter: true, digit: true },
+    year: { min: C.YEAR_MIN, max: C.YEAR_MAX },
+  },
+});
+
+router.get('/meta', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json({ success: true, data: META });
 });
 
 router.use('/auth', require('./auth.routes'));
