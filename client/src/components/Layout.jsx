@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { getErrorMessage } from '../utils/errors';
 import { useAuth } from '../context/AuthContext';
 import Icon from './ui/Icon';
 import Logo from './Logo';
@@ -12,6 +15,21 @@ const NAV = [
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await logout();
+      toast.dismiss('logout-error');
+    } catch (err) {
+      toast.error(`Couldn't log out: ${getErrorMessage(err)} You're still signed in; try again.`, {
+        id: 'logout-error',
+        duration: 6000,
+      });
+      setLoggingOut(false);
+    }
+  }
   const initials = (user?.name || '?')
     .split(' ')
     .map((part) => part[0])
@@ -50,8 +68,9 @@ export default function Layout() {
           </div>
           <button
             type="button"
-            onClick={logout}
-            className="rounded-md p-1.5 text-muted hover:bg-slate-100 hover:text-ink"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="rounded-md p-1.5 text-muted hover:bg-slate-100 hover:text-ink disabled:cursor-wait disabled:opacity-50"
             aria-label="Log out"
             title="Log out"
           >
@@ -65,10 +84,11 @@ export default function Layout() {
         <Logo />
         <button
           type="button"
-          onClick={logout}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted hover:bg-slate-100"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted hover:bg-slate-100 disabled:cursor-wait disabled:opacity-50"
         >
-          <Icon name="logout" className="h-4 w-4" /> Log out
+          <Icon name="logout" className="h-4 w-4" /> {loggingOut ? 'Logging out…' : 'Log out'}
         </button>
       </header>
 

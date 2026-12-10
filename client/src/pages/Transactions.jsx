@@ -53,8 +53,15 @@ export default function Transactions() {
   const [warning, setWarning] = useState(null);
   const save = useSaveTransaction();
 
+  // The date range sent to the API: only updated when the inputs form a valid
+  // range, so a half-edited reversed range doesn't replace the results with an error.
+  const [range, setRange] = useState({ from: '', to: '' });
+  const rangeError =
+    filters.from && filters.to && filters.from > filters.to ? 'Must be on or after the From date' : null;
+
   const q = useDebounce(filters.q);
-  const { type, category, from, to } = filters;
+  const { type, category } = filters;
+  const { from, to } = range;
   const { data, loading, error, reload } = useAsync(
     () => transactionsApi.list({ type, category, from, to, q, page, limit: PAGE_SIZE }),
     [type, category, from, to, q, page],
@@ -62,14 +69,20 @@ export default function Transactions() {
 
   const setFilter = (field) => (e) => {
     const value = e.target.value;
-    setFilters((f) => {
-      const nextFilters = { ...f, [field]: value };
-      // Drop a category that doesn't belong to the newly chosen type.
-      if (field === 'type' && value && f.category && !categories[value].includes(f.category)) {
-        nextFilters.category = '';
-      }
-      return nextFilters;
-    });
+    const next = { ...filters, [field]: value };
+    // Drop a category that doesn't belong to the newly chosen type.
+    if (field === 'type' && value && next.category && !categories[value].includes(next.category)) {
+      next.category = '';
+    }
+    setFilters(next);
+    if ((field === 'from' || field === 'to') && !(next.from && next.to && next.from > next.to)) {
+      setRange({ from: next.from, to: next.to });
+    }
+    setPage(1);
+  };
+  const clearFilters = () => {
+    setFilters(NO_FILTERS);
+    setRange({ from: '', to: '' });
     setPage(1);
   };
   const hasFilters = Object.values(filters).some(Boolean);
@@ -118,7 +131,7 @@ export default function Transactions() {
         title="No matching transactions"
         message="Try widening the date range or clearing some filters."
         action={
-          <Button variant="secondary" size="sm" onClick={() => setFilters(NO_FILTERS)}>
+          <Button variant="secondary" size="sm" onClick={clearFilters}>
             Clear filters
           </Button>
         }
@@ -259,15 +272,19 @@ export default function Transactions() {
             ))}
           </Select>
           <Input label="From" type="date" value={filters.from} max={filters.to || undefined} onChange={setFilter('from')} />
-          <Input label="To" type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} />
+          <Input
+            label="To"
+            type="date"
+            value={filters.to}
+            min={filters.from || undefined}
+            onChange={setFilter('to')}
+            error={rangeError}
+          />
         </div>
         {hasFilters && (
           <button
             type="button"
-            onClick={() => {
-              setFilters(NO_FILTERS);
-              setPage(1);
-            }}
+            onClick={clearFilters}
             className="mt-3 text-sm font-medium text-brand-600 hover:underline"
           >
             Clear filters

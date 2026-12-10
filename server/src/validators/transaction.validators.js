@@ -1,17 +1,11 @@
 const { body, query } = require('express-validator');
-const {
-  TRANSACTION_TYPES,
-  CATEGORIES,
-  YEAR_MIN,
-  YEAR_MAX,
-  DESCRIPTION_MAX,
-} = require('../config/constants');
-const { idParam, moneyBody } = require('./common.validators');
+const { TRANSACTION_TYPES, CATEGORIES, DESCRIPTION_MAX } = require('../config/constants');
+const { idParam, moneyBody, calendarDate } = require('./common.validators');
+const { parseCalendarDate } = require('../utils/dates');
 
-const inSupportedYears = (value) => {
-  const year = new Date(value).getUTCFullYear();
-  return year >= YEAR_MIN && year <= YEAR_MAX;
-};
+/** "from" as a Date, whether or not its sanitiser has already run. */
+const fromFilter = (req) =>
+  req.query.from instanceof Date ? req.query.from : parseCalendarDate(req.query.from);
 
 const transactionBody = [
   body('type')
@@ -27,13 +21,7 @@ const transactionBody = [
     .bail()
     .custom((value, { req }) => (CATEGORIES[req.body.type] || []).includes(value))
     .withMessage('Category is not valid for this transaction type'),
-  body('date')
-    .isISO8601({ strict: true })
-    .withMessage('Date must be a valid date (YYYY-MM-DD)')
-    .bail()
-    .custom(inSupportedYears)
-    .withMessage(`Date must be between the years ${YEAR_MIN} and ${YEAR_MAX}`)
-    .toDate(),
+  calendarDate(body('date'), 'Date'),
   body('description')
     .optional({ values: 'null' })
     .isString()
@@ -46,8 +34,13 @@ const transactionBody = [
 const listRules = [
   query('type').optional().isIn(TRANSACTION_TYPES).withMessage('Invalid type filter'),
   query('category').optional().isString().trim().isLength({ max: 40 }),
-  query('from').optional().isISO8601({ strict: true }).withMessage('Invalid from date').toDate(),
-  query('to').optional().isISO8601({ strict: true }).withMessage('Invalid to date').toDate(),
+  calendarDate(query('from').optional(), 'from'),
+  calendarDate(query('to').optional(), 'to')
+    .custom((to, { req }) => {
+      const from = fromFilter(req);
+      return !from || from <= to; // an invalid "from" is reported by its own rule
+    })
+    .withMessage('to must be on or after from'),
   query('q').optional().isString().trim().isLength({ max: 100 }),
   query('page').optional().isInt({ min: 1 }).withMessage('page must be >= 1').toInt(),
   query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('limit must be 1–100').toInt(),

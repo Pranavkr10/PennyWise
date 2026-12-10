@@ -80,3 +80,26 @@ describe('Transactions page', () => {
     expect(last).toMatchObject({ type: 'income', page: 1 });
   });
 });
+
+describe('Transactions date range', () => {
+  it('flags a reversed range inline and keeps querying with the last valid range', async () => {
+    transactionsApi.list.mockResolvedValue(page([food]));
+    renderWithProviders(<Transactions />);
+    await screen.findAllByText('Monthly groceries');
+    const { fireEvent } = await import('@testing-library/react');
+
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-31' } });
+    expect(transactionsApi.list.mock.calls.at(-1)[0]).toMatchObject({ from: '2026-12-01', to: '2026-12-31' });
+    const callsBefore = transactionsApi.list.mock.calls.length;
+
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-01' } });
+    expect(await screen.findByText('Must be on or after the From date')).toBeInTheDocument();
+    expect(transactionsApi.list.mock.calls.length).toBe(callsBefore); // no request for the bad range
+    expect(screen.getAllByText('Monthly groceries').length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-15' } });
+    expect(screen.queryByText('Must be on or after the From date')).not.toBeInTheDocument();
+    expect(transactionsApi.list.mock.calls.at(-1)[0]).toMatchObject({ from: '2026-12-01', to: '2026-12-15' });
+  });
+});

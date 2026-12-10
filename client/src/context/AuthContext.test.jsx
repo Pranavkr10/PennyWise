@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,11 +13,13 @@ vi.mock('../api/auth.api', () => ({
 
 function Probe() {
   const { user, loading, logout } = useAuth();
+  const [error, setError] = useState(null);
   if (loading) return <p>loading</p>;
   return (
     <div>
       <p>{user ? `signed in as ${user.name}` : 'signed out'}</p>
-      <button onClick={logout}>log out</button>
+      {error && <p>logout failed: {error}</p>}
+      <button onClick={() => logout().catch((err) => setError(err.message))}>log out</button>
     </div>
   );
 }
@@ -57,13 +60,25 @@ describe('AuthContext', () => {
     expect(screen.getByText('signed out')).toBeInTheDocument();
   });
 
-  it('calls the server on logout, and signs out even if that request fails', async () => {
+  it('signs out only after the server confirms the logout', async () => {
     authApi.me.mockResolvedValue(USER);
-    authApi.logout.mockRejectedValue(new Error('network down'));
+    authApi.logout.mockResolvedValue({});
     renderAuth();
     await screen.findByText(/signed in/);
     await userEvent.click(screen.getByRole('button', { name: 'log out' }));
     await waitFor(() => expect(screen.getByText('signed out')).toBeInTheDocument());
     expect(authApi.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays signed in and reports the error when logout fails', async () => {
+    // The httpOnly cookie can't be cleared from JS, so a failed logout must not
+    // pretend to have worked: a refresh would silently restore the session.
+    authApi.me.mockResolvedValue(USER);
+    authApi.logout.mockRejectedValue(new Error('timeout of 20000ms exceeded'));
+    renderAuth();
+    await screen.findByText(/signed in/);
+    await userEvent.click(screen.getByRole('button', { name: 'log out' }));
+    expect(await screen.findByText('logout failed: timeout of 20000ms exceeded')).toBeInTheDocument();
+    expect(screen.getByText('signed in as Priya Sharma')).toBeInTheDocument();
   });
 });

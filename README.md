@@ -9,7 +9,7 @@ Most people only notice they've overspent at the end of the month. PennyWise let
 | **Frontend** | React 19, Vite, React Router, Tailwind CSS v4, Recharts, Axios, react-hot-toast |
 | **Backend** | Node.js, Express 5, Mongoose 9, JWT in an httpOnly cookie, bcrypt, express-validator, helmet, MongoDB-backed rate limiting |
 | **Database** | MongoDB (Atlas in production; an in-memory MongoDB for local dev and tests) |
-| **Tests** | API: `node:test` + Supertest against a real in-memory MongoDB, 47 tests. Client: Vitest + React Testing Library, 22 tests |
+| **Tests** | API: `node:test` + Supertest against a real in-memory MongoDB, 52 tests. Client: Vitest + React Testing Library, 26 tests |
 
 Live demo: _add the Vercel and Render URLs here after deploying (see [Deployment](#deployment))._
 
@@ -17,7 +17,7 @@ Live demo: _add the Vercel and Render URLs here after deploying (see [Deployment
 
 ## Features and user workflows
 
-1. **Sign up / log in.** The API sets an httpOnly session cookie, which JavaScript cannot read. The session survives a page refresh and renews itself while you're active. Logging out revokes it on the server.
+1. **Sign up / log in.** The API sets an httpOnly session cookie, which JavaScript cannot read. The session survives a page refresh and renews itself while you're active. Logging out revokes it on the server. If that request fails, you stay signed in and can retry: the browser can't clear an httpOnly cookie itself, so pretending to log out would be misleading.
 2. **Record transactions.** Add, edit and delete income or expenses with an amount, category, date and description. You can filter by type, category, date range and description text, and results are paginated.
 3. **Set monthly budgets.** Each category can have one limit per month. Progress bars are green under 80%, amber from 80% to 100%, and red when over.
 4. **Get a budget alert.** If an expense (new or edited) takes its category over the month's limit, the API returns a `budgetWarning`. The UI shows it as a toast and as an inline banner: *"Food budget exceeded by ₹500. You've spent ₹5,500 of your ₹5,000 Food budget for December 2026."*
@@ -130,7 +130,7 @@ Base URL: `/api`. Every response uses one of two shapes:
 { "success": false, "message": "Human readable", "errors": [{ "field": "amount", "message": "…" }] }
 ```
 
-Amounts are sent and returned in rupees with at most 2 decimals, up to ₹100 crore.
+Amounts are sent and returned in rupees with at most 2 decimals, up to ₹100 crore. Dates are **calendar days in exactly `YYYY-MM-DD` form**, years 2000–2100. Times and timezone offsets are rejected rather than converted, because converting could move an expense into another month and change its budget alert. Impossible days such as `2026-02-29` are rejected too.
 
 🔒 = requires a session. Browsers use the `pw_session` httpOnly cookie that login/register set. Scripts can send the same token as `Authorization: Bearer <token>`.
 
@@ -143,7 +143,7 @@ Amounts are sent and returned in rupees with at most 2 decimals, up to ₹100 cr
 | POST | `/auth/login` | `{ email, password }` → `{ user }` and sets the cookie. 401 with a generic message for a wrong email or password |
 | POST | `/auth/logout` | Revokes all of the user's sessions and clears the cookie. Safe to call when already logged out |
 | GET 🔒 | `/auth/me` | The current user (used to restore the session on refresh) |
-| GET 🔒 | `/transactions` | Query: `type, category, from, to` (YYYY-MM-DD, inclusive), `q` (description search), `page`, `limit` (≤100). Returns `meta: { page, limit, total, totalPages }` |
+| GET 🔒 | `/transactions` | Query: `type, category, from, to` (YYYY-MM-DD, inclusive; 400 if `from` is after `to`), `q` (description search), `page`, `limit` (≤100). Returns `meta: { page, limit, total, totalPages }` |
 | POST 🔒 | `/transactions` | `{ type, amount, category, date, description? }` → `{ data, budgetWarning }` |
 | GET 🔒 | `/transactions/:id` | One transaction |
 | PUT 🔒 | `/transactions/:id` | Full replacement (same body as POST) → `{ data, budgetWarning }` |
@@ -157,7 +157,7 @@ Amounts are sent and returned in rupees with at most 2 decimals, up to ₹100 cr
 | GET 🔒 | `/analytics/categories?year=&month=` | Expense split by category for a year, or for one month if `month` is given |
 | GET | `/health` | 200 when the DB is connected, 503 otherwise |
 
-**Status codes:** 400 (validation, bad id, malformed JSON), 401 (no session, invalid/expired/revoked token), 403 (missing CSRF header), 404 (not found *or not yours*), 409 (duplicate), 429 (rate limited), 500.
+**Status codes:** 400 (validation, bad id, bad date or reversed date range, malformed JSON), 401 (no session, invalid/expired/revoked token), 403 (missing CSRF header), 404 (not found *or not yours*), 409 (duplicate), 429 (rate limited), 500.
 
 ### Security decisions
 
@@ -187,8 +187,8 @@ Amounts are sent and returned in rupees with at most 2 decimals, up to ₹100 cr
 ## Testing
 
 ```bash
-npm test                     # API: 47 tests, about 15 s, no external DB needed
-npm test --prefix client     # Client: 22 tests (Vitest + React Testing Library)
+npm test                     # API: 52 tests, about 15 s, no external DB needed
+npm test --prefix client     # Client: 26 tests (Vitest + React Testing Library)
 npm run lint                 # client ESLint
 ```
 
@@ -196,6 +196,7 @@ npm run lint                 # client ESLint
 
 - **auth**: httpOnly cookie attributes; no token or hash in response bodies; cookie session; logout revokes old tokens; CSRF header required, including on login; tampered, foreign-secret, wrong-issuer, wrong-audience, HS512, `alg:none` and expired tokens rejected; sliding renewal.
 - **rate limiting**: lockout after 10 failed logins, scoped to one email; successful logins not counted; counts shared between two app instances; window expiry; 20 concurrent increments counted exactly.
+- **calendar dates**: timestamps and offsets rejected, including `2026-03-31T23:30:00-05:00`, which would otherwise count toward April; impossible days rejected; leap day accepted; dates stored at UTC midnight and counted in their own month; year edges; list filters reject datetimes, repeated params and reversed ranges, and a one-day range includes that day.
 - **transactions**: CRUD, invalid input cases, a smuggled `userId` is ignored, filters, regex escaping, pagination.
 - **budgets / alert**: no budget, under, exactly at the limit, over, further over; edit recalculation without double counting; warning clears after a delete; income, other categories and other months are ignored; month-boundary dates; 409 on duplicates.
 - **models**: schema rejects unknown or mismatched categories, fractional paise, out-of-range amounts and dates; budget key is immutable; paise stored, rupees served.
@@ -206,9 +207,9 @@ npm run lint                 # client ESLint
 **Client:**
 
 - **route guards**: spinner while restoring the session, redirect when logged out, bounce away from `/login` when logged in.
-- **AuthContext**: restores the session via `/auth/me`; nothing in localStorage; signs out on a 401 event; logout signs out even if the request fails.
+- **AuthContext / Layout**: restores the session via `/auth/me`; nothing in localStorage; signs out on a 401 event; signs out only after the server confirms logout. A failed logout keeps you signed in, shows an error and allows a retry; the button is disabled while the request runs.
 - **TransactionFormModal**: inline errors block submit; numeric payload; categories from the contract; server field errors shown; pre-filled when editing.
-- **Transactions page**: error state with a working retry; empty state; budget-warning banner after an over-budget save; filters reset to page 1.
+- **Transactions page**: error state with a working retry; empty state; budget-warning banner after an over-budget save; filters reset to page 1; a reversed date range is flagged inline and never sent.
 - **PeriodContext**: rolls over year boundaries and stays inside 2000–2100.
 - **validation helpers**: driven by the contract's rules.
 
@@ -263,7 +264,7 @@ These were run by hand in the browser against the local dev build. After the coo
 - **Budgets don't roll over.** Each month's budgets are set separately; there is no "copy last month's budgets" yet.
 - **Fixed categories.** They are defined once on the server and served to the client via `/api/meta`, but users can't add their own.
 - **Alerts are per request.** The warning appears in the response to the create or edit that caused it, and on the dashboard and budgets pages. There are no email or push notifications.
-- **Logout is global.** It ends the session on every device. There is no per-device session list.
+- **Logout is global and needs the server.** It ends the session on every device, and it can't complete offline: you stay signed in until the request succeeds. There is no per-device session list.
 - **The CSP keeps `style-src 'unsafe-inline'`.** react-hot-toast injects its styles at runtime. Scripts stay locked to `'self'`.
 - **Cold starts.** Render's free tier sleeps when idle, so the first request after a while can take about 30–50 s.
 - **No full end-to-end tests.** API and component tests are automated. The full browser flow was checked by hand (table above); a Playwright suite would be the next step.

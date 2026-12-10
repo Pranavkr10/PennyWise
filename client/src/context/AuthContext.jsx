@@ -52,12 +52,14 @@ export function AuthProvider({ children }) {
     return user;
   }, []);
 
+  /**
+   * Signs out only once the server confirms. The session cookie is httpOnly,
+   * so JavaScript can't clear it: if the request fails, the session is still
+   * valid and a refresh would restore it. Pretending we logged out would be
+   * misleading, so we stay signed in and let the caller report and retry.
+   */
   const logout = useCallback(async () => {
-    try {
-      await authApi.logout(); // revokes the session server-side and clears the cookie
-    } catch {
-      // Offline or server error: still sign out here. The cookie expires on its own.
-    }
+    await authApi.logout(); // revokes every token server-side and clears the cookie
     dispatch({ type: 'LOGOUT' });
   }, []);
 
