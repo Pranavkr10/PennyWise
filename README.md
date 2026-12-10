@@ -4,6 +4,8 @@ A MERN personal-finance tracker that **warns you the moment an expense pushes a 
 
 Most people only notice they've overspent at the end of the month. PennyWise lets you record income and expenses, set a monthly limit per category (Food, Travel, Rent…), and get an immediate warning when a new or edited expense crosses that limit. The expense is still saved: PennyWise warns, it doesn't block.
 
+**Live demo:** https://penny-wise-umber.vercel.app. Log in with the demo account `demo@pennywise.test` / `Demo1234` (fake data). The API runs on Render's free tier (https://pennywise-api-w93d.onrender.com/api/health), so the first request after it has been idle can take about 50 seconds.
+
 | | |
 |---|---|
 | **Frontend** | React 19, Vite, React Router, Tailwind CSS v4, Recharts, Axios, react-hot-toast |
