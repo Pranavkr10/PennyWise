@@ -13,7 +13,7 @@ Most people only notice they've overspent at the end of the month. PennyWise let
 | **Database** | MongoDB (Atlas in production; an in-memory MongoDB for local dev and tests) |
 | **Tests** | API: `node:test` + Supertest against a real in-memory MongoDB, 52 tests. Client: Vitest + React Testing Library, 26 tests |
 
-Live demo: _add the Vercel and Render URLs here after deploying (see [Deployment](#deployment))._
+
 
 ---
 
